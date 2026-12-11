@@ -1,6 +1,6 @@
 {
   "name": "typeflow",
-  "version": "1.0.1",
+  "version": "1.0.3",
   "description": "A local-first English typing practice desktop application.",
   "private": true,
   "main": "desktop/main.cjs",
@@ -11,7 +11,8 @@
     "typecheck": "tsc --noEmit",
     "desktop:prepare": "next build && node scripts/prepare-desktop.mjs",
     "desktop:dev": "npm run desktop:prepare && electron .",
-    "desktop:dist": "npm run desktop:prepare && electron-builder --win"
+    "desktop:dist": "npm run desktop:prepare && electron-builder --win",
+    "desktop:portable": "npm run desktop:prepare && electron-builder --win portable --x64"
   },
   "dependencies": {
     "next": "^15.5.0",

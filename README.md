@@ -21,18 +21,18 @@ Deploy as a Next.js project on Vercel if desired. `OPENAI_API_KEY` and
 
 ## Windows desktop application
 
-Build the installer with:
+To create the no-install Windows x64 executable, run:
 
 ```bash
-npm run desktop:dist
+npm run desktop:portable
 ```
 
-The x64 installer and directly runnable portable application are written to
-`release/TypeFlow-Setup-1.0.1.exe` and `release/TypeFlow-Portable-1.0.1.exe`.
-To run the desktop application directly during development, use
-`npm run desktop:dev`.
-The installer is unsigned unless a Windows code-signing certificate is added,
-so Windows SmartScreen may ask for confirmation on first launch.
+Double-click `release/TypeFlow-Portable-1.0.3.exe` to open TypeFlow. Allow time
+for the portable launcher to extract its bundled runtime. The executable is
+unsigned, so Windows SmartScreen may display a warning.
+
+Use `npm run desktop:dev` to run the desktop app during development or
+`npm run desktop:dist` to build both the installer and the portable executable.
 
 ## Features
 Timed and untimed tests, six built-in lesson categories, custom text, live WPM and accuracy, keyboard hints, light/dark themes, local history, a recent speed chart, and optional AI-generated coaching lessons. History is stored in localStorage via Zustand (up to 500 tests). Timed built-in lessons repeat their passage to provide more text. WPM uses correctly positioned characters divided by five per minute; accuracy counts inserted characters including mistakes later corrected. Editing earlier text may count the changed suffix as new attempts. No authentication, server database, or multiplayer services are included.

@@ -1,11 +1,12 @@
-const { app, BrowserWindow, dialog, Menu, shell } = require("electron");
-const { fork } = require("node:child_process");
+const { app, BrowserWindow, dialog, Menu, shell, utilityProcess } = require("electron");
+const { appendFileSync } = require("node:fs");
 const http = require("node:http");
 const net = require("node:net");
 const path = require("node:path");
 
 let mainWindow;
 let serverProcess;
+let serverExitCode = null;
 
 const isSmokeTest = process.env.TYPEFLOW_SMOKE_TEST === "1";
 
@@ -52,7 +53,19 @@ function reservePort() {
   });
 }
 
-function waitForServer(url, timeout = 30000) {
+function writeLog(message) {
+  try {
+    appendFileSync(
+      path.join(app.getPath("userData"), "typeflow-startup.log"),
+      `[${new Date().toISOString()}] ${message}\n`,
+      "utf8",
+    );
+  } catch {
+    // Logging must never prevent the application from starting.
+  }
+}
+
+function waitForServer(url, timeout = 120000) {
   const startedAt = Date.now();
   return new Promise((resolve, reject) => {
     const check = () => {
@@ -65,8 +78,10 @@ function waitForServer(url, timeout = 30000) {
       request.on("error", retry);
     };
     const retry = () => {
-      if (Date.now() - startedAt >= timeout) {
-        reject(new Error("The local TypeFlow server did not start in time."));
+      if (serverExitCode !== null) {
+        reject(new Error(`The local TypeFlow server stopped with exit code ${serverExitCode}. See typeflow-startup.log in the TypeFlow app-data folder.`));
+      } else if (Date.now() - startedAt >= timeout) {
+        reject(new Error("The local TypeFlow server did not start in time. See typeflow-startup.log in the TypeFlow app-data folder."));
       } else {
         setTimeout(check, 200);
       }
@@ -104,29 +119,67 @@ async function createWindow() {
 
   const port = await reservePort();
   const url = `http://127.0.0.1:${port}`;
-  serverProcess = fork(serverEntry(), [], {
-    execPath: process.execPath,
-    env: {
-      ...process.env,
-      ELECTRON_RUN_AS_NODE: "1",
-      NODE_ENV: "production",
-      HOSTNAME: "127.0.0.1",
-      PORT: String(port),
-    },
-    stdio: "ignore",
-    windowsHide: true,
+  const entry = serverEntry();
+  serverExitCode = null;
+  writeLog(`Starting bundled server from ${entry} on port ${port}.`);
+  const serverEnvironment = {
+    ...process.env,
+    NODE_ENV: "production",
+    HOSTNAME: "127.0.0.1",
+    PORT: String(port),
+  };
+  delete serverEnvironment.ELECTRON_RUN_AS_NODE;
+  serverProcess = utilityProcess.fork(entry, [], {
+    cwd: path.dirname(entry),
+    env: serverEnvironment,
+    stdio: ["ignore", "pipe", "pipe"],
+    serviceName: "TypeFlow server",
+  });
+  serverProcess.stdout?.on("data", (data) => writeLog(`server: ${String(data).trimEnd()}`));
+  serverProcess.stderr?.on("data", (data) => writeLog(`server error: ${String(data).trimEnd()}`));
+  serverProcess.once("spawn", () => writeLog("Server utility process spawned."));
+  serverProcess.once("exit", (code) => {
+    serverExitCode = code;
+    writeLog(`Server utility process exited with code ${code}.`);
   });
 
   await waitForServer(url);
+  writeLog("Bundled server is ready.");
   mainWindow.webContents.on("will-navigate", (event, targetUrl) => {
     if (!targetUrl.startsWith(url)) event.preventDefault();
   });
   await mainWindow.loadURL(url);
-  if (isSmokeTest) setTimeout(() => app.quit(), 500);
+  writeLog("Application UI loaded.");
+  if (isSmokeTest) {
+    for (let attempt = 0; attempt < 20; attempt++) {
+      const interactive = await mainWindow.webContents.executeJavaScript(`
+        (() => {
+          const history = [...document.querySelectorAll('.top-nav button')]
+            .find(button => button.textContent.includes('History'));
+          if (!history) return false;
+          history.click();
+          return true;
+        })()
+      `);
+      if (interactive) {
+        await new Promise((resolve) => setTimeout(resolve, 250));
+        const historyOpened = await mainWindow.webContents.executeJavaScript(
+          "document.querySelector('.history-heading')?.textContent.includes('Practice history') === true",
+        );
+        if (historyOpened) {
+          writeLog("Portable smoke test passed: dashboard and history navigation work.");
+          app.quit();
+          return;
+        }
+      }
+      await new Promise((resolve) => setTimeout(resolve, 250));
+    }
+    throw new Error("The dashboard did not become interactive.");
+  }
 }
 
 function stopServer() {
-  if (serverProcess && !serverProcess.killed) serverProcess.kill();
+  if (serverProcess?.pid) serverProcess.kill();
   serverProcess = undefined;
 }
 
@@ -143,9 +196,16 @@ else {
 
   app.whenReady().then(async () => {
     Menu.setApplicationMenu(null);
+    writeLog("=== TypeFlow startup ===");
     try {
       await createWindow();
     } catch (error) {
+      writeLog(`Startup failed: ${error instanceof Error ? error.message : String(error)}`);
+      if (isSmokeTest) {
+        stopServer();
+        app.exit(1);
+        return;
+      }
       dialog.showErrorBox("TypeFlow could not start", error instanceof Error ? error.message : String(error));
       app.quit();
     }
