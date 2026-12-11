@@ -28,3 +28,4 @@ Timed and untimed tests, six built-in lesson categories, custom text, live WPM a
 - lib/store.ts: persistent state
 
 Dependencies must be installed before building. This package has not been browser-tested in the delivery environment.
+
