@@ -148,7 +148,7 @@ export default function Home() {
         <header>
           <div>
             <h1>
-              ⌨ TypeFlow<span>.</span>
+              ⌨ TypeFlow
             </h1>
             <p>Build confidence, one keystroke at a time.</p>
           </div>
