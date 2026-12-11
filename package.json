@@ -1,6 +1,6 @@
 {
   "name": "typeflow",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "A local-first English typing practice desktop application.",
   "private": true,
   "main": "desktop/main.cjs",
@@ -11,7 +11,7 @@
     "typecheck": "tsc --noEmit",
     "desktop:prepare": "next build && node scripts/prepare-desktop.mjs",
     "desktop:dev": "npm run desktop:prepare && electron .",
-    "desktop:dist": "npm run desktop:prepare && electron-builder --win nsis"
+    "desktop:dist": "npm run desktop:prepare && electron-builder --win"
   },
   "dependencies": {
     "next": "^15.5.0",
@@ -33,7 +33,6 @@
   "build": {
     "appId": "com.typeflow.desktop",
     "productName": "TypeFlow",
-    "artifactName": "TypeFlow-Setup-${version}.${ext}",
     "asar": true,
     "directories": {
       "output": "release"
@@ -50,18 +49,20 @@
     ],
     "win": {
       "target": [
-        {
-          "target": "nsis",
-          "arch": ["x64"]
-        }
+        { "target": "nsis", "arch": ["x64"] },
+        { "target": "portable", "arch": ["x64"] }
       ]
     },
     "nsis": {
+      "artifactName": "TypeFlow-Setup-${version}.${ext}",
       "oneClick": false,
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
       "shortcutName": "TypeFlow"
+    },
+    "portable": {
+      "artifactName": "TypeFlow-Portable-${version}.${ext}"
     }
   }
 }

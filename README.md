@@ -27,8 +27,10 @@ Build the installer with:
 npm run desktop:dist
 ```
 
-The x64 installer is written to `release/TypeFlow-Setup-1.0.0.exe`. To run the
-desktop application directly during development, use `npm run desktop:dev`.
+The x64 installer and directly runnable portable application are written to
+`release/TypeFlow-Setup-1.0.1.exe` and `release/TypeFlow-Portable-1.0.1.exe`.
+To run the desktop application directly during development, use
+`npm run desktop:dev`.
 The installer is unsigned unless a Windows code-signing certificate is added,
 so Windows SmartScreen may ask for confirmation on first launch.
 
